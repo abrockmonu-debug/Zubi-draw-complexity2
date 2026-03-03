@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flag Master: Pro Colors</title>
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #1a1a1a; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
+        #menu { display: flex; gap: 15px; margin-bottom: 15px; }
+        button { padding: 12px 24px; font-size: 16px; cursor: pointer; border: none; border-radius: 8px; background: #444; color: white; transition: 0.3s; }
+        button:hover { background: #666; }
+        .active { background: #007bff !important; }
+        #game-container { position: relative; border: 4px solid #333; background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        canvas { display: block; cursor: crosshair; }
+        #ui-overlay { position: absolute; top: 10px; left: 15px; pointer-events: none; color: #333; font-weight: bold; width: 100%; }
+        #toolbar { margin-top: 15px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; max-width: 600px; }
+        .color-dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+        input[type="range"] { cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="menu">
+        <button id="drawBtn" class="active" onclick="setMode('draw')">DRAW MODE</button>
+        <button id="scoreBtn" onclick="setMode('score')">FUSSINESS SCORE</button>
+    </div>
+
+    <div id="game-container">
+        <div id="ui-overlay"></div>
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div id="toolbar">
+        <div class="color-dot" style="background: #000;" onclick="setColor('#000')"></div>
+        <div class="color-dot" style="background: #ff0000;" onclick="setColor('#ff0000')"></div>
+        <div class="color-dot" style="background: #0000ff;" onclick="setColor('#0000ff')"></div>
+        <div class="color-dot" style="background: #ffffff; border: 2px solid #ccc;" onclick="setColor('#ffffff')"></div>
+        <div class="color-dot" style="background: #ffff00;" onclick="setColor('#ffff00')"></div>
+        <div class="color-dot" style="background: #008000;" onclick="setColor('#008000')"></div>
+        <div class="color-dot" style="background: #ffa500;" onclick="setColor('#ffa500')"></div>
+        
+        <input type="range" id="sizeSlider" min="1" max="50" value="5" oninput="setSize(this.value)">
+        <span id="sizeVal">5px</span>
+        
+        <button onclick="clearCanvas()" style="background: #d9534f;">Clear</button>
+        <button onclick="nextFlag()" style="background: #5cb85c;">Next Task</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const ui = document.getElementById('ui-overlay');
+        const sizeVal = document.getElementById('sizeVal');
+        canvas.width = 600;
+        canvas.height = 400;
+
+        let mode = 'draw';
+        let flagIndex = 0;
+        let drawing = false;
+        let currentColor = '#000';
+        let currentSize = 5;
+
+        const flags = [
+            { name: "Serbia", flag: "🇷🇸", score: 30000, desc: "Red, Blue, White + Detailed Eagle" },
+            { name: "Turkmenistan", flag: "🇹🇲", score: 25000, desc: "Green field with complex Red stripe" },
+            { name: "South Korea", flag: "🇰🇷", score: 500, desc: "Red/Blue circle & 4 Black Trigrams" },
+            { name: "Japan", flag: "🇯🇵", score: 1, desc: "White background, Red circle" },
+            { name: "Palau", flag: "🇵🇼", score: 1, desc: "Light Blue background, Yellow circle" }
+        ];
+
+        function setMode(m) {
+            mode = m;
+            document.getElementById('drawBtn').classList.toggle('active', mode === 'draw');
+            document.getElementById('scoreBtn').classList.toggle('active', mode === 'score');
+            document.getElementById('toolbar').style.visibility = (mode === 'draw' ? 'visible' : 'hidden');
+            clearCanvas();
+            updateUI();
+        }
+
+        function setColor(c) { currentColor = c; }
+        function setSize(s) { currentSize = s; sizeVal.innerText = s + "px"; }
+
+        function updateUI() {
+            if (mode === 'draw') {
+                ui.innerHTML = `<span style="font-size:24px; color:black;">Challenge: Draw ${flags[flagIndex].flag} ${flags[flagIndex].name}</span>`;
+            } else {
+                drawScoreScreen();
+            }
+        }
+
+        function drawScoreScreen() {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0,0,600,400);
+            ctx.fillStyle = "#333";
+            ctx.textAlign = "center";
+            ctx.font = "bold 32px Arial";
+            ctx.fillText(flags[flagIndex].name + " " + flags[flagIndex].flag, 300, 100);
+            
+            ctx.font = "bold 70px Arial";
+            ctx.fillStyle = flags[flagIndex].score > 5000 ? "#d9534f" : "#5cb85c";
+            ctx.fillText(flags[flagIndex].score.toLocaleString(), 300, 200);
+            
+            ctx.font = "20px Arial";
+            ctx.fillStyle = "#666";
+            ctx.fillText("Fussiness Score", 300, 240);
+            ctx.fillText(flags[flagIndex].desc, 300, 310);
+        }
+
+        function nextFlag() {
+            flagIndex = (flagIndex + 1) % flags.length;
+            clearCanvas();
+            updateUI();
+        }
+
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mouseup', stopDraw);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDraw(e.touches[0]); });
+        canvas.addEventListener('touchend', stopDraw);
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e.touches[0]); });
+
+        function startDraw() { if(mode === 'draw') drawing = true; }
+        function stopDraw() { drawing = false; ctx.beginPath(); }
+
+        function draw(e) {
+            if (!drawing || mode !== 'draw') return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            ctx.lineWidth = currentSize;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = currentColor;
+
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+        }
+
+        function clearCanvas() {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0,0,600,400);
+            if(mode === 'score') drawScoreScreen();
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>
